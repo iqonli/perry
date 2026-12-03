@@ -1,0 +1,38 @@
+name: Sync PackOut 2.1.0 EXEs
+on:
+  push:
+    paths:
+      - '.github/workflows/sync-packout-2.1.0.yml'
+permissions:
+  contents: write
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download verified standalone executables and remove old ZIPs
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 30); do
+            if gh api repos/iqonli/PackOut/releases/tags/v2.1.0 > /tmp/packout-release.json 2>/dev/null && jq -e '.draft == false and ([.assets[].name] | sort) == ["PackOut2-x64.exe","PackOut2-x86.exe"]' /tmp/packout-release.json; then
+              break
+            fi
+            sleep 4
+          done
+          jq -e '.draft == false and ([.assets[].name] | sort) == ["PackOut2-x64.exe","PackOut2-x86.exe"]' /tmp/packout-release.json
+          gh release download v2.1.0 --repo iqonli/PackOut --pattern 'PackOut2-*.exe' --clobber
+          for arch in x64 x86; do
+            name="PackOut2-$arch.exe"
+            digest=$(jq -er --arg name "$name" '.assets[] | select(.name==$name) | .digest | select(startswith("sha256:")) | sub("^sha256:";"")' /tmp/packout-release.json)
+            printf '%s  %s\n' "$digest" "$name" | sha256sum -c
+          done
+          git rm --ignore-unmatch -- PackOut2-x64.zip PackOut2-x86.zip
+          git add -- PackOut2-x64.exe PackOut2-x86.exe
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Replace PackOut ZIPs with standalone 2.1.0 executables"
+          git push origin HEAD:main
