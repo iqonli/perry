@@ -1,0 +1,31 @@
+name: Sync PackOut v2.2.1 binaries
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+      - name: Retrieve official v2.2.1 assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v2.2.1 -R iqonli/PackOut -p 'PackOut2-*.exe' -D .
+          test -s PackOut2-x64.exe
+          test -s PackOut2-x86.exe
+      - name: Replace Perry binaries
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add PackOut2-x64.exe PackOut2-x86.exe
+          if ! git diff --cached --quiet; then
+            git commit -m "Update PackOut binaries to v2.2.1"
+            git push
+          fi
