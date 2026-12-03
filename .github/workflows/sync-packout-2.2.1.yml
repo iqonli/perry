@@ -1,6 +1,9 @@
 name: Sync PackOut v2.2.1 binaries
 
 on:
+  push:
+    paths:
+      - '.github/workflows/sync-packout-2.2.1.yml'
   workflow_dispatch:
 
 permissions:
