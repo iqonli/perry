@@ -20,7 +20,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v2.2.1 -R iqonli/PackOut -p 'PackOut2-*.exe' -D .
+          gh release download v2.2.1 -R iqonli/PackOut -p 'PackOut2-*.exe' -D . --clobber
           test -s PackOut2-x64.exe
           test -s PackOut2-x86.exe
       - name: Replace Perry binaries
