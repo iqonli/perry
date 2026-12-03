@@ -151,7 +151,7 @@ a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
 .table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:6px}table{width:100%;border-collapse:collapse;text-align:left;white-space:nowrap}
 th{background:var(--head);font-weight:600;color:var(--muted);font-size:12px}th,td{padding:10px 14px;border-bottom:1px solid var(--line)}tbody tr:last-child td{border-bottom:0}tbody tr:hover{background:var(--hover)}
 th:first-child,td:first-child{width:65%}th button{font:inherit;font-weight:inherit;color:inherit;padding:0;border:0;cursor:pointer;background:none;text-align:left}
-th button:hover{color:var(--link)}.ico{display:inline-block;width:20px;height:20px;vertical-align:middle;color:inherit;fill:currentColor}td a .ico{margin-right:5px}th .ico,nav .ico{width:16px;height:16px}th .ico{margin-left:3px}
+th button:hover{color:var(--link)}.ico{display:inline-block;width:20px;height:20px;vertical-align:middle;color:inherit;fill:currentColor}td a .ico{margin-right:5px;color:var(--fg)}th .ico,nav .ico{width:16px;height:16px}th .ico{margin-left:3px}
 .size,.date{color:var(--muted);font-variant-numeric:tabular-nums}footer{margin-top:17px;font-size:12px;color:var(--muted)}
 @media(max-width:520px){main{padding:18px 10px}header{padding:13px 15px}h1{font-size:20px}th,td{padding:9px 8px;font-size:12px}.date{font-size:11px}}
 </style></head><body>
