@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>汇率转换</title>
+
+<style>
+:root {
+  --orange:#f47735;
+  --bg:#fff;
+  --tile:#fafafa;
+  --text:#080808;
+  --muted:#aaa;
+}
+* {
+  box-sizing:border-box;
+  -webkit-tap-highlight-color:transparent;
+}
+html,body {
+  margin:0;
+  width:100%;
+  height:100%;
+  overflow:hidden;
+  background:var(--bg);
+  color:var(--text);
+  font-family:system-ui,-apple-system,"Noto Sans SC","Microsoft YaHei",sans-serif;
+}
+button {
+  border:0;
+  font:inherit;
+  cursor:pointer;
+}
+.app {
+  width:100%;
+  max-width:620px;
+  height:100dvh;
+  margin:auto;
+  padding:env(safe-area-inset-top) 4vw calc(8px + env(safe-area-inset-bottom));
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+
+/* 货币区域 */
+.rates {
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:9px 8px;
+  padding-top:12px;
+  flex:none;
+}
+.rate-row {
+  min-width:0;
+  min-height:91px;
+  padding:11px 12px;
+  background:var(--tile);
+  border-radius:14px;
+  display:flex;
+  flex-direction:column;
+  justify-content:center;
+  gap:9px;
+}
+.currency-pick {
+  display:flex;
+  align-items:center;
+  gap:4px;
+  min-width:0;
+  padding:0;
+  background:transparent;
+  text-align:left;
+  font-size:15px;
+  font-weight:550;
+  white-space:nowrap;
+}
+.currency-label {
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+.chevrons {
+  width:13px;
+  height:18px;
+  flex:none;
+  color:#aaa;
+}
+.amount {
+  width:100%;
+  min-width:0;
+  padding:0;
+  background:transparent;
+  text-align:left;
+  font-size:23px;
+  font-weight:600;
+  font-variant-numeric:tabular-nums;
+  overflow:hidden;
+  white-space:nowrap;
+  color:#111;
+}
+.amount.active {
+  color:var(--orange);
+}
+.add-row {
+  flex:none;
+  align-self:flex-start;
+  margin-top:9px;
+  padding:5px 0;
+  background:transparent;
+  color:var(--orange);
+  font-size:15px;
+}
+
+/* 底部键盘 */
+.bottom {
+  margin-top:auto;
+  flex:none;
+}
+.source {
+  text-align:center;
+  color:#aaa;
+  font-size:12px;
+  margin:0 0 11px;
+  white-space:nowrap;
+}
+.keypad {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px 9px;
+}
+.key {
+  height:clamp(43px,7.4dvh,65px);
+  border-radius:13px;
+  background:var(--tile);
+  color:#111;
+  font-size:28px;
+  font-weight:400;
+  display:grid;
+  place-items:center;
+  touch-action:manipulation;
+}
+.key.utility {
+  color:var(--orange);
+}
+.key:active {
+  background:#f1f1f1;
+}
+
+/* 货币选择弹窗 */
+.overlay {
+  position:fixed;
+  inset:0;
+  z-index:5;
+  background:#0005;
+  display:none;
+  align-items:center;
+  justify-content:center;
+  padding:25px 0;
+}
+.overlay.show {
+  display:flex;
+}
+.dialog {
+  width:min(82%,400px);
+  height:min(88dvh,1400px);
+  border-radius:24px;
+  background:white;
+  display:flex;
+  flex-direction:column;
+  overflow:hidden;
+}
+.dialog-head {
+  height:54px;
+  flex:none;
+  background:#fffaf6;
+  color:var(--orange);
+  font-size:17px;
+  font-weight:600;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  position:relative;
+}
+.confirm {
+  position:absolute;
+  right:15px;
+  background:transparent;
+  color:var(--orange);
+  font-size:23px;
+}
+.search-box {
+  flex:none;
+  padding:10px 13px;
+  background:#fff;
+}
+.search-input {
+  width:100%;
+  height:37px;
+  padding:0 12px;
+  border:0;
+  outline:none;
+  border-radius:10px;
+  background:#f5f5f5;
+  color:#111;
+  font-size:13px;
+  font-family:inherit;
+}
+.search-input::placeholder {
+  color:#aaa;
+}
+.currency-list {
+  overflow-y:auto;
+  flex:1;
+  overscroll-behavior:contain;
+}
+.currency-option {
+  width:100%;
+  min-height:49px;
+  padding:0 17px;
+  text-align:left;
+  font-size:15px;
+  background:white;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  color:#111;
+}
+.currency-option.selected {
+  color:var(--orange);
+}
+.currency-option:active {
+  background:#fafafa;
+}
+.empty {
+  padding:25px 10px;
+  text-align:center;
+  color:#aaa;
+  font-size:13px;
+}
+.toast {
+  position:fixed;
+  z-index:10;
+  bottom:25px;
+  left:50%;
+  transform:translateX(-50%);
+  background:#333;
+  color:white;
+  border-radius:20px;
+  padding:10px 16px;
+  font-size:13px;
+  display:none;
+}
+
+@media(max-height:650px) {
+  .rates {
+    gap:6px;
+    padding-top:5px;
+  }
+  .rate-row {
+    min-height:67px;
+    padding:7px 10px;
+    gap:5px;
+  }
+  .amount {
+    font-size:20px;
+  }
+  .add-row {
+    margin-top:4px;
+  }
+  .source {
+    margin-bottom:6px;
+  }
+  .keypad {
+    gap:5px 9px;
+  }
+  .key {
+    height:clamp(34px,6.3dvh,45px);
+    font-size:24px;
+  }
+}
+</style>
+</head>
+
+<body>
+
+<main class="app">
+
+  <section class="rates" id="rates"></section>
+
+  <button class="add-row" id="addRow">＋ 添加货币</button>
+
+  <section class="bottom">
+    <p class="source" id="source">
+      汇率数据由 Frankfurter 提供，正在获取…
+    </p>
+
+    <div class="keypad" id="keypad">
+      <button class="key utility" data-key="C">C</button>
+      <button class="key utility" data-key="back">⌫</button>
+      <button class="key utility" data-key="%">%</button>
+
+      <button class="key" data-key="7">7</button>
+      <button class="key" data-key="8">8</button>
+      <button class="key" data-key="9">9</button>
+
+      <button class="key" data-key="4">4</button>
+      <button class="key" data-key="5">5</button>
+      <button class="key" data-key="6">6</button>
+
+      <button class="key" data-key="1">1</button>
+      <button class="key" data-key="2">2</button>
+      <button class="key" data-key="3">3</button>
+
+      <button class="key" data-key="00">00</button>
+      <button class="key" data-key="0">0</button>
+      <button class="key" data-key=".">.</button>
+    </div>
+  </section>
+
+</main>
+
+<!-- 货币选择弹窗 -->
+<div class="overlay" id="overlay">
+  <section class="dialog">
+
+    <header class="dialog-head">
+      <span id="dialogTitle">选择货币</span>
+      <button class="confirm" id="confirm">✓</button>
+    </header>
+
+    <div class="search-box">
+      <input
+        class="search-input"
+        id="searchInput"
+        type="search"
+        placeholder="搜索货币名称或代码"
+        autocomplete="off"
+        autocapitalize="off"
+        spellcheck="false"
+      >
+    </div>
+
+    <div class="currency-list" id="currencyList"></div>
+
+  </section>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+
+const API = 'https://api.frankfurter.dev/v2/rates?base=CNY';
+
+const RATE_CACHE_KEY = 'exchange_rate_cache_v1';
+const CURRENCY_KEY = 'exchange_currencies_v1';
+const DEFAULT_CURRENCIES = ['USD', 'CNY'];
+
+/* 中文货币名称 */
+const names = {
+  CNY: '人民币 ¥',
+  USD: '美元 $',
+  EUR: '欧元 €',
+  JPY: '日元 ¥',
+  GBP: '英镑 £',
+  HKD: '港币 HK$',
+  TWD: '新台币 NT$',
+  KRW: '韩元 ₩',
+  SGD: '新加坡元 S$',
+  AUD: '澳大利亚元 A$',
+  CAD: '加拿大元 C$',
+  CHF: '瑞士法郎 CHF',
+  NZD: '新西兰元 NZ$',
+  RUB: '俄罗斯卢布 ₽',
+  INR: '印度卢比 ₹',
+  THB: '泰铢 ฿',
+  MYR: '马来西亚林吉特 RM',
+  IDR: '印尼盾 Rp',
+  PHP: '菲律宾比索 ₱',
+  VND: '越南盾 ₫',
+  BRL: '巴西雷亚尔 R$',
+  MXN: '墨西哥比索 MX$',
+  ZAR: '南非兰特 R',
+  TRY: '土耳其里拉 ₺',
+  SEK: '瑞典克朗 kr',
+  NOK: '挪威克朗 kr',
+  DKK: '丹麦克朗 kr',
+  PLN: '波兰兹罗提 zł',
+  CZK: '捷克克朗 Kč',
+  HUF: '匈牙利福林 Ft',
+  ILS: '以色列新谢克尔 ₪',
+  SAR: '沙特里亚尔 ﷼',
+  AED: '阿联酋迪拉姆 د.إ',
+  BTC: '比特币 ₿',
+  ETH: '以太坊 Ξ'
+};
+
+/* 常用货币排序 */
+const popular = [
+  'USD','EUR','JPY','HKD','KRW','GBP',
+  'THB','TWD','VND','SGD','AUD','CAD',
+  'CHF','MYR','IDR','PHP','INR','RUB',
+  'NZD','AED','SAR','TRY','BRL','MXN',
+  'ZAR','CNY'
+];
+
+/* 读取用户保存的货币列表 */
+function loadCurrencies() {
+  try {
+    const saved = JSON.parse(
+      localStorage.getItem(CURRENCY_KEY)
+    );
+
+    if (
+      Array.isArray(saved) &&
+      saved.length > 0 &&
+      saved.every(code =>
+        typeof code === 'string' &&
+        /^[A-Z0-9]+$/.test(code)
+      )
+    ) {
+      return [...new Set(saved)];
+    }
+  } catch (e) {
+    console.warn('读取货币设置失败', e);
+  }
+
+  return [...DEFAULT_CURRENCIES];
+}
+
+/* 保存用户货币列表 */
+function saveCurrencies() {
+  try {
+    localStorage.setItem(
+      CURRENCY_KEY,
+      JSON.stringify(state.currencies)
+    );
+  } catch (e) {
+    console.warn('保存货币设置失败', e);
+    toast('货币设置保存失败');
+  }
+}
+
+/* 保存汇率缓存 */
+function saveRateCache(rates, dates) {
+  try {
+    const cache = {
+      savedAt: Date.now(),
+      rates,
+      dates
+    };
+
+    localStorage.setItem(
+      RATE_CACHE_KEY,
+      JSON.stringify(cache)
+    );
+  } catch (e) {
+    console.warn('保存汇率缓存失败', e);
+  }
+}
+
+/* 读取汇率缓存 */
+function loadRateCache() {
+  try {
+    const cache = JSON.parse(
+      localStorage.getItem(RATE_CACHE_KEY)
+    );
+
+    if (
+      !cache ||
+      !cache.rates ||
+      typeof cache.rates !== 'object' ||
+      !Number.isFinite(cache.rates.CNY) ||
+      cache.rates.CNY !== 1
+    ) {
+      return null;
+    }
+
+    return cache;
+  } catch (e) {
+    console.warn('读取汇率缓存失败', e);
+    return null;
+  }
+}
+
+const state = {
+  rates: { CNY: 1 },
+  dates: {},
+  currencies: loadCurrencies(),
+  active: 0,
+  amount: '1',
+  selectingFor: 0,
+  selected: '',
+  adding: false,
+  usingCache: false
+};
+
+const $ = id => document.getElementById(id);
+
+function fmt(n) {
+  if (!Number.isFinite(n)) return '—';
+  if (n === 0) return '0';
+  return Number(n.toPrecision(9)).toString();
+}
+
+function label(code) {
+  return `${names[code] || '其他货币'} ${code}`;
+}
+
+/* 当前金额转换 */
+function valueFor(code) {
+  const base = state.currencies[state.active];
+  const a = state.rates[base];
+  const b = state.rates[code];
+
+  if (!a || !b) return NaN;
+
+  return Number(state.amount) / a * b;
+}
+
+/* 渲染货币卡片 */
+function render() {
+  const root = $('rates');
+  root.innerHTML = '';
+
+  state.currencies.forEach((code, i) => {
+    const row = document.createElement('div');
+    row.className = 'rate-row';
+
+    const pick = document.createElement('button');
+    pick.className = 'currency-pick';
+
+    const name = document.createElement('span');
+    name.className = 'currency-label';
+    name.textContent = label(code);
+
+    const arrow = document.createElementNS(
+      'http://www.w3.org/2000/svg',
+      'svg'
+    );
+
+    arrow.setAttribute('class', 'chevrons');
+    arrow.setAttribute('viewBox', '0 0 18 28');
+    arrow.setAttribute('fill', 'none');
+    arrow.setAttribute('stroke', 'currentColor');
+    arrow.setAttribute('stroke-width', '2.4');
+    arrow.innerHTML =
+      '<path d="m2 10 7-7 7 7M2 18l7 7 7-7"/>';
+
+    pick.append(name, arrow);
+    pick.onclick = () => openPicker(i, false);
+
+    const amount = document.createElement('button');
+    amount.className =
+      'amount' + (i === state.active ? ' active' : '');
+
+    amount.textContent = i === state.active
+      ? state.amount
+      : fmt(valueFor(code));
+
+    amount.onclick = () => {
+      const converted = valueFor(code);
+
+      if (!Number.isFinite(converted)) {
+        toast('该货币暂无可用汇率');
+        return;
+      }
+
+      state.active = i;
+      state.amount = fmt(converted);
+
+      render();
+    };
+
+    row.append(pick, amount);
+    root.append(row);
+  });
+}
+
+/* 提示 */
+function toast(msg) {
+  const el = $('toast');
+  el.textContent = msg;
+  el.style.display = 'block';
+
+  clearTimeout(toast.timer);
+
+  toast.timer = setTimeout(() => {
+    el.style.display = 'none';
+  }, 2200);
+}
+
+/* 打开货币选择 */
+function openPicker(index, adding) {
+  state.selectingFor = index;
+  state.adding = adding;
+  state.selected = adding
+    ? ''
+    : state.currencies[index];
+
+  $('dialogTitle').textContent =
+    adding ? '添加货币' : '选择货币';
+
+  $('searchInput').value = '';
+  $('overlay').classList.add('show');
+
+  renderOptions();
+
+  setTimeout(() => {
+    $('searchInput').focus();
+  }, 100);
+}
+
+/* 搜索及排序 */
+function renderOptions() {
+  const list = $('currencyList');
+  const keyword = $('searchInput')
+    .value.trim().toLowerCase();
+
+  list.innerHTML = '';
+
+  const rank = new Map(
+    popular.map((code, index) => [code, index])
+  );
+
+  const currencies = Object.keys(state.rates).sort(
+    (a, b) => {
+      const ra = rank.has(a) ? rank.get(a) : 9999;
+      const rb = rank.has(b) ? rank.get(b) : 9999;
+
+      return ra - rb || a.localeCompare(b);
+    }
+  );
+
+  const filtered = currencies.filter(code => {
+    const name = names[code] || '其他货币';
+
+    return (
+      code.toLowerCase().includes(keyword) ||
+      name.toLowerCase().includes(keyword) ||
+      label(code).toLowerCase().includes(keyword)
+    );
+  });
+
+  if (!filtered.length) {
+    const empty = document.createElement('div');
+    empty.className = 'empty';
+    empty.textContent = '没有找到匹配的货币';
+    list.append(empty);
+    return;
+  }
+
+  filtered.forEach(code => {
+    const btn = document.createElement('button');
+
+    btn.className =
+      'currency-option' +
+      (code === state.selected ? ' selected' : '');
+
+    btn.textContent = label(code);
+
+    btn.onclick = () => {
+      state.selected = code;
+      finishPick();
+    };
+
+    list.append(btn);
+  });
+}
+
+/* 搜索输入 */
+$('searchInput').addEventListener('input', renderOptions);
+
+/* 确认选择 */
+function finishPick() {
+  const code = state.selected;
+
+  if (!code) return;
+
+  if (state.adding) {
+    if (state.currencies.includes(code)) {
+      toast('该货币已经添加');
+      return;
+    }
+
+    state.currencies.push(code);
+    state.active = state.currencies.length - 1;
+    state.amount = '1';
+
+  } else {
+    state.currencies[state.selectingFor] = code;
+  }
+
+  saveCurrencies();
+
+  $('overlay').classList.remove('show');
+  render();
+}
+
+$('confirm').onclick = () => {
+  if (state.selected) {
+    finishPick();
+  } else {
+    $('overlay').classList.remove('show');
+  }
+};
+
+$('overlay').onclick = e => {
+  if (e.target === $('overlay')) {
+    $('overlay').classList.remove('show');
+  }
+};
+
+$('addRow').onclick = () => {
+  openPicker(-1, true);
+};
+
+/* 内置数字键盘 */
+function key(k) {
+  if (k === 'C') {
+    state.amount = '0';
+    render();
+    return;
+  }
+
+  if (k === 'back') {
+    state.amount = state.amount.length > 1
+      ? state.amount.slice(0, -1)
+      : '0';
+
+    if (state.amount === '-') {
+      state.amount = '0';
+    }
+
+    render();
+    return;
+  }
+
+  if (k === '%') {
+    const n = Number(state.amount);
+
+    if (Number.isFinite(n)) {
+      state.amount = fmt(n / 100);
+    }
+
+    render();
+    return;
+  }
+
+  if (k === '.') {
+    if (!state.amount.includes('.')) {
+      state.amount = state.amount === '0'
+        ? '0.'
+        : state.amount + '.';
+    }
+
+    render();
+    return;
+  }
+
+  if (/^\d+$/.test(k)) {
+    if (state.amount === '0') {
+      state.amount = k === '00' ? '0' : k;
+    } else {
+      state.amount += k;
+    }
+
+    render();
+  }
+}
+
+$('keypad').addEventListener('click', e => {
+  const btn = e.target.closest('[data-key]');
+
+  if (btn) key(btn.dataset.key);
+});
+
+/* 处理 API 数据 */
+function parseRateData(data) {
+  if (!Array.isArray(data)) {
+    throw Error('数据格式错误');
+  }
+
+  const rates = { CNY: 1 };
+  const dates = { CNY: null };
+
+  data.forEach(item => {
+    if (
+      item.base === 'CNY' &&
+      item.quote &&
+      Number.isFinite(Number(item.rate)) &&
+      Number(item.rate) > 0
+    ) {
+      rates[item.quote] = Number(item.rate);
+      dates[item.quote] = item.date || null;
+    }
+  });
+
+  if (Object.keys(rates).length < 2) {
+    throw Error('没有有效汇率数据');
+  }
+
+  return { rates, dates };
+}
+
+/* 显示数据来源及日期 */
+function updateSource() {
+  const allDates = Object.values(state.dates)
+    .filter(Boolean)
+    .sort();
+
+  const latest = allDates.length
+    ? allDates[allDates.length - 1]
+    : '未知';
+
+  $('source').textContent = state.usingCache
+    ? `Frankfurter 本地缓存 · 数据日期 ${latest}`
+    : `汇率数据由 Frankfurter 提供，更新于 ${latest}`;
+}
+
+/* 使用缓存 */
+function useCache() {
+  const cache = loadRateCache();
+
+  if (!cache) return false;
+
+  state.rates = cache.rates;
+  state.dates = cache.dates || {};
+  state.usingCache = true;
+
+  updateSource();
+  render();
+
+  return true;
+}
+
+/* 获取 API 汇率 */
+async function loadRates() {
+  try {
+    const response = await fetch(API, {
+      cache: 'no-store'
+    });
+
+    if (!response.ok) {
+      throw Error('HTTP ' + response.status);
+    }
+
+    const data = await response.json();
+    const parsed = parseRateData(data);
+
+    state.rates = parsed.rates;
+    state.dates = parsed.dates;
+    state.usingCache = false;
+
+    /* 保存完整汇率及每种货币的日期 */
+    saveRateCache(state.rates, state.dates);
+
+    updateSource();
+    render();
+
+  } catch (err) {
+    console.error('汇率加载失败：', err);
+
+    if (useCache()) {
+      toast('网络不可用，已使用本地汇率缓存');
+    } else {
+      $('source').textContent =
+        '汇率获取失败，请检查网络';
+
+      toast('汇率加载失败，暂无本地缓存');
+    }
+  }
+}
+
+/* 初始化 */
+render();
+
+/* 优先显示缓存，再尝试获取最新汇率 */
+useCache();
+
+loadRates();
+
+})();
+</script>
+</body>
+</html>
