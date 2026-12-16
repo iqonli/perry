@@ -59,16 +59,16 @@ button {
 }
 .rate-row {
   min-width:0;
-  min-height:91px;
-  padding:11px 12px;
+  min-height:76px;
+  padding:8px 12px;
   background:var(--tile);
   border-radius:14px;
   display:flex;
   flex-direction:column;
   justify-content:center;
-  gap:9px;
+  gap:5px;
 }
-.currency-pick {
+pick {
   display:flex;
   align-items:center;
   gap:4px;
@@ -270,9 +270,9 @@ button {
     padding-top:5px;
   }
   .rate-row {
-    min-height:67px;
-    padding:7px 10px;
-    gap:5px;
+  min-height:60px;
+  padding:6px 10px;
+  gap:4px;
   }
   .amount {
     font-size:20px;
@@ -287,9 +287,127 @@ button {
     gap:5px 9px;
   }
   .key {
-    height:clamp(34px,6.3dvh,45px);
-    font-size:24px;
+  height:calc(clamp(34px,6.3dvh,45px) * var(--keyboard-scale));
+  font-size:calc(24px * var(--keyboard-scale));
   }
+}
+/* 键盘拖动区域 */
+.keyboard-handle-area {
+  height:25px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  touch-action:none;
+  cursor:ns-resize;
+  user-select:none;
+  -webkit-user-select:none;
+}
+
+/* 横向拖动柄 */
+.keyboard-handle {
+  width:48px;
+  height:5px;
+  border-radius:10px;
+  background:#d5d5d5;
+  transition:background .15s;
+}
+
+.keyboard-handle:active {
+  background:var(--orange);
+}
+
+/* 键盘整体缩放 */
+.keypad {
+  --keyboard-scale:1;
+  gap:calc(8px * var(--keyboard-scale))
+      calc(9px * var(--keyboard-scale));
+}
+
+.key {
+  height:calc(clamp(43px,7.4dvh,65px) * var(--keyboard-scale));
+  font-size:calc(28px * var(--keyboard-scale));
+  border-radius:calc(13px * var(--keyboard-scale));
+}
+/* 强制使用原来的浅色主题 */
+:root {
+  --orange: #f47735;
+  --bg: #ffffff;
+  --tile: #fafafa;
+  --text: #080808;
+  --muted: #aaaaaa;
+}
+
+html,
+body {
+  background: #fff !important;
+  color: #080808 !important;
+  color-scheme: light;
+}
+
+/* 货币卡片 */
+.rate-row {
+  background: #fafafa !important;
+}
+
+/* 货币名称按钮：去掉截图中的灰色矩形 */
+.currency-pick {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent !important;
+  color: #080808 !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+/* 金额 */
+.amount {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent !important;
+  color: #111 !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.amount.active {
+  color: #f47735 !important;
+}
+
+/* 添加货币 */
+.add-row {
+  background: transparent !important;
+  color: #f47735 !important;
+}
+
+/* 数字键盘 */
+.key {
+  background: #fafafa !important;
+  color: #111 !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.key.utility {
+  color: #f47735 !important;
+}
+
+/* 拖动柄 */
+.keyboard-handle {
+  background: #d5d5d5 !important;
+}
+
+.keyboard-handle:active {
+  background: #f47735 !important;
+}
+
+.currency-pick {
+  width:100%;
+  justify-content:left;
+  text-align:left;
+}
+
+.amount {
+  text-align:left;
 }
 </style>
 </head>
@@ -301,6 +419,9 @@ button {
 
   <section class="bottom">
     <p class="source" id="source">汇率数据由 Frankfurter 提供，正在获取…</p>
+    <div class="keyboard-handle-area">
+  <div class="keyboard-handle" id="keyboardHandle"></div>
+</div>
     <div class="keypad" id="keypad">
       <button class="key utility" data-key="C">C</button>
       <button class="key utility" data-key="back">⌫</button>
@@ -344,8 +465,16 @@ button {
 
 const API = 'https://api.frankfurter.dev/v2/rates?base=CNY';
 const RATE_CACHE_KEY = 'exchange_rate_cache_v2';
-const CURRENCY_KEY = 'exchange_currencies_v2';
-const DEFAULT_CURRENCIES = ['USD','CNY'];
+const CURRENCY_KEY = 'exchange_currencies_v3';
+const DEFAULT_CURRENCIES = [
+  'CNY','USD',
+  'HKD','TWD',
+  'JPY','KRW',
+  'EUR','CHF',
+  'CAD','AUD',
+  'SGD','BTC',
+  'ETH'
+];
 
 /* 货币中文名称及符号 */
 const names = {
@@ -780,6 +909,55 @@ $('keypad').addEventListener('click',e => {
   const btn = e.target.closest('[data-key]');
   if (btn) key(btn.dataset.key);
 });
+
+/* 键盘高度拖动缩放 */
+(() => {
+  const handle = $('keyboardHandle');
+  const keypad = $('keypad');
+
+  let startY = 0;
+  let startScale = 1;
+  let dragging = false;
+
+  let scale = 1;
+
+  function applyScale() {
+    keypad.style.setProperty(
+      '--keyboard-scale',
+      scale
+    );
+  }
+
+  handle.addEventListener('pointerdown', e => {
+    dragging = true;
+    startY = e.clientY;
+    startScale = scale;
+
+    handle.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+
+  handle.addEventListener('pointermove', e => {
+    if (!dragging) return;
+
+    const delta = e.clientY - startY;
+
+    // 向下拖动压缩，向上拖动放大
+    scale = Math.max(
+      0.5,
+      Math.min(1, startScale - delta / 300)
+    );
+
+    applyScale();
+  });
+
+  function stopDrag() {
+    dragging = false;
+  }
+
+  handle.addEventListener('pointerup', stopDrag);
+  handle.addEventListener('pointercancel', stopDrag);
+})();
 
 /* 解析 API 返回的数组 */
 function parseRateData(data) {
